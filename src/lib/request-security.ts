@@ -1,4 +1,5 @@
 import { HttpError } from "@/lib/http";
+import type { NextRequest } from "next/server";
 
 export const MAX_JSON_BODY_BYTES = 256 * 1024;
 
@@ -16,6 +17,33 @@ export function requireSameOriginJson(request: Request): void {
   }
   if (origin && origin !== new URL(request.url).origin) {
     throw new HttpError(403, "same_origin_required", "This request is not allowed.");
+  }
+}
+
+export function requireBrowserSameOrigin(request: NextRequest): void {
+  const origin = request.headers.get("origin");
+  const fetchSite = request.headers.get("sec-fetch-site");
+  const forwardedHost = request.headers.get("x-forwarded-host")?.split(",", 1)[0].trim();
+  const requestHost = forwardedHost || request.headers.get("host")?.trim();
+  const forwardedProtocol = request.headers.get("x-forwarded-proto")?.split(",", 1)[0].trim();
+  const requestProtocol = forwardedProtocol || request.nextUrl.protocol.replace(/:$/, "");
+  const visibleOrigin = requestHost && (requestProtocol === "https" || requestProtocol === "http")
+    ? `${requestProtocol}://${requestHost}`
+    : null;
+  if (
+    !origin
+    || (origin !== request.nextUrl.origin && origin !== visibleOrigin)
+    || (fetchSite && fetchSite !== "same-origin")
+  ) {
+    throw new HttpError(403, "same_origin_required", "This request is not allowed.");
+  }
+}
+
+export function requireBrowserSameOriginJson(request: NextRequest): void {
+  requireBrowserSameOrigin(request);
+  const contentType = request.headers.get("content-type")?.split(";", 1)[0].trim().toLowerCase();
+  if (contentType !== "application/json") {
+    throw new HttpError(415, "json_required", "Send this request as JSON.");
   }
 }
 
