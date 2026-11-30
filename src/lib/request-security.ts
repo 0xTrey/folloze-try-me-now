@@ -23,16 +23,9 @@ export function requireSameOriginJson(request: Request): void {
 export function requireBrowserSameOrigin(request: NextRequest): void {
   const origin = request.headers.get("origin");
   const fetchSite = request.headers.get("sec-fetch-site");
-  const forwardedHost = request.headers.get("x-forwarded-host")?.split(",", 1)[0].trim();
-  const requestHost = forwardedHost || request.headers.get("host")?.trim();
-  const forwardedProtocol = request.headers.get("x-forwarded-proto")?.split(",", 1)[0].trim();
-  const requestProtocol = forwardedProtocol || request.nextUrl.protocol.replace(/:$/, "");
-  const visibleOrigin = requestHost && (requestProtocol === "https" || requestProtocol === "http")
-    ? `${requestProtocol}://${requestHost}`
-    : null;
   if (
     !origin
-    || (origin !== request.nextUrl.origin && origin !== visibleOrigin)
+    || origin !== request.nextUrl.origin
     || (fetchSite && fetchSite !== "same-origin")
   ) {
     throw new HttpError(403, "same_origin_required", "This request is not allowed.");

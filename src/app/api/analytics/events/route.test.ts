@@ -57,13 +57,13 @@ describe("POST /api/analytics/events", () => {
     expect(getMemoryProductEventsForTest()).toHaveLength(1);
   });
 
-  it("accepts the browser-visible host behind local and production proxies", async () => {
+  it("does not trust client-controlled forwarded host headers", async () => {
     const local = await POST(proxiedRequest(
       { events: [validEvent] },
       "http://127.0.0.1:3000",
       { host: "127.0.0.1:3000" }
     ));
-    expect(local.status).toBe(202);
+    expect(local.status).toBe(403);
 
     const proxied = await POST(proxiedRequest(
       { events: [{ ...validEvent, eventId: "tme_fedcba0987654321" }] },
@@ -74,7 +74,7 @@ describe("POST /api/analytics/events", () => {
         "x-forwarded-proto": "https"
       }
     ));
-    expect(proxied.status).toBe(202);
+    expect(proxied.status).toBe(403);
   });
 
   it("rejects a forged origin even when a proxy host is present", async () => {
