@@ -333,7 +333,7 @@ function citedContentArtifact(input: {
   const sections = [
     `${input.offer} explains the decision scope and evidence ${input.audience} should review before changing ownership.`,
     `The guide sequences inputs, reviewers, a documented decision, and validation criteria.`,
-    `The guide distinguishes a bounded recommendation from a verified operating outcome.`,
+    `The guide distinguishes a bounded recommendation from a verified business result.`,
     ...(input.additionalDetails ?? []).map(({ text }) => text)
   ];
   return createSourceArtifact({
