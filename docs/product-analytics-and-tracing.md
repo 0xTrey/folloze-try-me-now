@@ -89,10 +89,12 @@ events. It enforces:
 Telemetry is best effort and returns `202`. It must never prevent session
 creation, research, generation, claim, or preview rendering.
 
-Generated experience events continue through `POST /api/events`. The
-Folloze-hosted HTML uses the required `flzAnalytic` pattern with stable actions
-such as `cta_click`, `anchor_click`, and selection events. The operator inspector
-joins these rows to the first-party and operational streams.
+App-hosted generated experiences send allowlisted engagement events to
+`POST /api/events` from the same origin. The route checks the browser origin,
+JSON content type, rate limits, and a final session before storing an event.
+The `flzAnalytic` actions include `cta_click`, `anchor_click`, and selection
+events. The operator inspector joins these rows to the first-party and
+operational streams.
 
 ## PostHog configuration
 

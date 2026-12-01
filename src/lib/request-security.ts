@@ -1,4 +1,5 @@
 import { HttpError } from "@/lib/http";
+import type { NextRequest } from "next/server";
 
 export const MAX_JSON_BODY_BYTES = 256 * 1024;
 
@@ -16,6 +17,26 @@ export function requireSameOriginJson(request: Request): void {
   }
   if (origin && origin !== new URL(request.url).origin) {
     throw new HttpError(403, "same_origin_required", "This request is not allowed.");
+  }
+}
+
+export function requireBrowserSameOrigin(request: NextRequest): void {
+  const origin = request.headers.get("origin");
+  const fetchSite = request.headers.get("sec-fetch-site");
+  if (
+    !origin
+    || origin !== request.nextUrl.origin
+    || (fetchSite && fetchSite !== "same-origin")
+  ) {
+    throw new HttpError(403, "same_origin_required", "This request is not allowed.");
+  }
+}
+
+export function requireBrowserSameOriginJson(request: NextRequest): void {
+  requireBrowserSameOrigin(request);
+  const contentType = request.headers.get("content-type")?.split(";", 1)[0].trim().toLowerCase();
+  if (contentType !== "application/json") {
+    throw new HttpError(415, "json_required", "Send this request as JSON.");
   }
 }
 

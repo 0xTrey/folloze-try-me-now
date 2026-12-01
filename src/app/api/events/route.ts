@@ -1,4 +1,4 @@
-import { after, NextResponse } from "next/server";
+import { after, NextRequest, NextResponse } from "next/server";
 
 import {
   engagementEventStoreMode,
@@ -6,35 +6,32 @@ import {
   recordEngagementEvent
 } from "@/lib/engagement-events";
 import { apiError, logServerError, noStoreHeaders } from "@/lib/http";
+import { canRevealFinalExperience } from "@/lib/preview-lifecycle";
 import { anonymousClientKey, enforceRateLimit } from "@/lib/rate-limit";
-import { readJsonBody } from "@/lib/request-security";
+import { readJsonBody, requireBrowserSameOrigin, requireBrowserSameOriginJson } from "@/lib/request-security";
+import { getSession, toPublicSession } from "@/lib/session-store";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type",
-  "Access-Control-Max-Age": "86400"
-};
-
-function withEventCors(response: NextResponse): NextResponse {
-  for (const [name, value] of Object.entries(corsHeaders)) response.headers.set(name, value);
-  return response;
-}
-
-export function OPTIONS() {
-  return new NextResponse(null, {
-    status: 204,
-    headers: { ...noStoreHeaders, ...corsHeaders }
-  });
-}
-
-export async function POST(request: Request) {
+export function OPTIONS(request: NextRequest) {
   try {
+    requireBrowserSameOrigin(request);
+    return new NextResponse(null, { status: 204, headers: noStoreHeaders });
+  } catch (error) {
+    return apiError(error, { route: "/api/events", method: "OPTIONS" });
+  }
+}
+
+export async function POST(request: NextRequest) {
+  try {
+    requireBrowserSameOriginJson(request);
     const payload = parseEngagementEventPayload(await readJsonBody(request, 32 * 1024));
     await Promise.all([
       enforceRateLimit(`events:client:${anonymousClientKey(request)}`, 240, 60),
       enforceRateLimit(`events:session:${payload.sessionId}`, 180, 60)
     ]);
+    const session = await getSession(payload.sessionId);
+    if (!session?.experience?.html || !canRevealFinalExperience(toPublicSession(session))) {
+      return NextResponse.json({ accepted: false }, { status: 404, headers: noStoreHeaders });
+    }
 
     const persist = async () => {
       try {
@@ -64,11 +61,11 @@ export async function POST(request: Request) {
       persistence = "queued";
     }
 
-    return withEventCors(NextResponse.json(
+    return NextResponse.json(
       { accepted: true, persisted, persistence },
       { status: 202, headers: noStoreHeaders }
-    ));
+    );
   } catch (error) {
-    return withEventCors(apiError(error, { route: "/api/events", method: "POST" }));
+    return apiError(error, { route: "/api/events", method: "POST" });
   }
 }
